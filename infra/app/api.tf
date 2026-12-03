@@ -14,6 +14,11 @@ resource "aws_dynamodb_table" "items" {
     name = "id"
     type = "S"
   }
+
+  # Restore the table to any second in the last 35 days (fixes CKV_AWS_28).
+  point_in_time_recovery {
+    enabled = true
+  }
 }
 
 # A random token, stored in Secrets Manager. The API checks it on /admin/health,
@@ -26,6 +31,7 @@ ephemeral "random_password" "smoke_token" {
 
 resource "aws_secretsmanager_secret" "smoke_token" {
   #checkov:skip=CKV_AWS_149: Encrypted with the AWS managed key for Secrets Manager. A customer managed key is out of scope.
+  #checkov:skip=CKV2_AWS_57: Workshop smoke-test token with no access to data. Rotation is out of scope for this workshop.
   name                    = "commit-to-cloud/${var.env_name}/smoke-token"
   description             = "Token for the post-deployment smoke test"
   recovery_window_in_days = 0
@@ -129,6 +135,7 @@ resource "aws_apigatewayv2_integration" "api" {
 }
 
 resource "aws_apigatewayv2_route" "api" {
+  #checkov:skip=CKV_AWS_309: Public demo API. /admin/health checks a token from Secrets Manager inside the function.
   for_each  = toset(["GET /", "GET /items", "POST /items", "GET /admin/health"])
   api_id    = aws_apigatewayv2_api.http.id
   route_key = each.value
